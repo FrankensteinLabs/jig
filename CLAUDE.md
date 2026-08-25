@@ -216,18 +216,29 @@ their own with a bare `references/<file>.md`. Do not mix the two forms.
 - Artifact line wrapping is stated in `artifact-conventions.md` § No hard
   wrapping and enforced by `hooks/unwrap-artifacts.py`, auto-loaded from
   `hooks/hooks.json` with no user settings involved. Two things in that script
-  are load-bearing beyond their size. Its scope guard — path contains
-  `docs/plans/` and ends `.md` — is all that keeps a plugin-shipped hook from
-  reformatting files in repos that never asked for jig's conventions; widening
-  it is a regression. And the `additionalContext` it prints on a rewrite is what
-  stops the model's next `Edit` being written against line breaks the hook just
-  removed, so a "quieter" version that drops the notice trades a cosmetic win
-  for failed edits. It fails open by design: every error path exits 0, and the
-  rewrite goes through a temp file and `os.replace` so a run killed at the
-  timeout cannot leave a half-written artifact — the artifacts are the loop's
-  only state, and a truncated one is worse than a hard wrap. The invocation in
-  `hooks/hooks.json` is quoted, because an unquoted plugin path with a space in
-  it makes the hook fail open silently, which is the one failure this file
+  are load-bearing beyond their size. Its scope guard is what keeps a
+  plugin-shipped hook from reformatting files in repos that never asked for
+  jig's conventions, and it has two halves that only work together: the path
+  contains `docs/plans/` and ends `.md`, *and* it resolves inside the project
+  root — `CLAUDE_PROJECT_DIR`, else the payload's `cwd`. The path test alone
+  is a substring match that catches any `docs/plans` anywhere on the disk; the
+  root test alone would catch every `.md` in the project. Widening either is a
+  regression, and so is making the root mandatory: with nothing to anchor
+  against, the guard falls back to the path test, because a hook that silently
+  does not run is the worse failure. And the `additionalContext` it prints on
+  a rewrite is what stops the model's next `Edit` being written against line
+  breaks the hook just removed, so a "quieter" version that drops the notice
+  trades a cosmetic win for failed edits — but the path inside that notice is
+  flattened and capped first. It is a filename from a repository jig did not
+  write, and hook output reads to a model with more authority than file
+  content does, which is the argument in `references/untrusted-content.md`
+  applied to the one place this plugin speaks into the context itself. It
+  fails open by design: every error path exits 0, and the rewrite goes through
+  a temp file and `os.replace` so a run killed at the timeout cannot leave a
+  half-written artifact — the artifacts are the loop's only state, and a
+  truncated one is worse than a hard wrap. The invocation in
+  `hooks/hooks.json` is quoted, because an unquoted plugin path with a space
+  in it makes the hook fail open silently, which is the one failure this file
   cannot afford: it exists precisely for the rule a model forgets. Run
   `./hooks/test-unwrap.sh` after touching it — this is the one file here that
   reading does not verify.
