@@ -29,7 +29,9 @@ finished code.
 /plugin install jig
 ```
 
-Requires `git`. Strongly recommended: [Hunk](https://github.com/modem-dev/hunk)
+Requires `git` and `python3` — the unwrap hook is a Python script, and without
+an interpreter it fails open silently, which means the artifacts quietly go back
+to being hard wrapped. Strongly recommended: [Hunk](https://github.com/modem-dev/hunk)
 (`npm i -g hunkdiff`), kept open in a second terminal with `hunk diff --watch`.
 
 Hunk is where the loop is meant to be reviewed — implementer and reviewer notes

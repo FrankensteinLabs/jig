@@ -228,13 +228,17 @@ their own with a bare `references/<file>.md`. Do not mix the two forms.
   does not run is the worse failure. And the `additionalContext` it prints on
   a rewrite is what stops the model's next `Edit` being written against line
   breaks the hook just removed, so a "quieter" version that drops the notice
-  trades a cosmetic win for failed edits — but the path inside that notice is
-  flattened and capped first. It is a filename from a repository jig did not
-  write, and hook output reads to a model with more authority than file
-  content does, which is the argument in `references/untrusted-content.md`
-  applied to the one place this plugin speaks into the context itself. It
-  fails open by design: every error path exits 0, and the rewrite goes through
-  a temp file and `os.replace` so a run killed at the timeout cannot leave a
+  trades a cosmetic win for failed edits — but that notice names no file. It
+  reaches the model as hook output, which reads with more authority than file
+  content does, and a filename in a repository jig did not write is chosen by
+  whoever wrote that repository; naming it buys nothing, because the notice is
+  attached to the tool call that just wrote the file. That is
+  `references/untrusted-content.md` applied to the one place this plugin
+  speaks into the context itself. The size guard before the read is the same
+  kind of bound: an artifact past a megabyte is already broken, and reading
+  one whole is the only way this hook plausibly reaches its timeout. It fails
+  open by design: every error path exits 0, and the rewrite goes through a
+  temp file and `os.replace` so a run killed at the timeout cannot leave a
   half-written artifact — the artifacts are the loop's only state, and a
   truncated one is worse than a hard wrap. The invocation in
   `hooks/hooks.json` is quoted, because an unquoted plugin path with a space
@@ -257,18 +261,24 @@ their own with a bare `references/<file>.md`. Do not mix the two forms.
   without asking breaks the gate.
 - Untrusted repository content is owned by `references/untrusted-content.md`
   and restated as a rule in all three agent files. Unlike the other three
-  references, the skills do not load it — the agents are the exposed surface, so
-  the rule has to sit where they are. They read a codebase jig does not own,
-  unattended, with Bash, and none of them can ask the human, which is why the
-  operative half of the rule is that instruction-shaped text gets *reported with
-  a citation* rather than obeyed; an edit that softens it to "be careful what you
-  read" has removed the part that does anything. What travels with it is the
-  reason it is prose and not a filter: the job is reading a repository closely,
-  so any rule strong enough to strip instruction-shaped text strips the
-  documentation the research exists to find. And the gate is named as the
-  backstop on purpose — the realistic failure here is not a rogue command, which
-  the gate catches, but a plausible cited wrong finding that passes it.
-
+  references, the skills do not load it — the agents are the exposed surface,
+  so the rule has to sit where they are. They read a codebase jig does not
+  own, unattended, with Bash, and none of them can ask the human, which is why
+  the operative half of the rule is that instruction-shaped text gets
+  *reported with a citation* rather than obeyed; an edit that softens it to
+  "be careful what you read" has removed the part that does anything. What
+  travels with it is the reason it is prose and not a filter: the job is
+  reading a repository closely, so any rule strong enough to strip
+  instruction-shaped text strips the documentation the research exists to
+  find. And the gate is named as the backstop on purpose — the realistic
+  failure here is not a rogue command, which the gate catches, but a plausible
+  cited wrong finding that passes it. The other half of the mitigation is in
+  the agents' frontmatter and is the half that does not depend on a model
+  complying: `codebase-researcher` and `blind-reviewer` have `Read, Grep,
+  Glob` and no `Bash`, because neither one's instructions run a command.
+  `slice-reviewer` keeps it — it needs `hunk session list`, `hunk skill path`
+  and `git diff`. Adding `Bash` back to either of the first two widens the
+  blast radius of a steered subagent and needs a use to justify it.
 - Sketch checkpoints span `sketch-checkpoints.md` (the practice and the
   per-phase table), a "Sketch … in the conversation" step in all four
   `SKILL.md` files, a "draw before you write" line in all four phase commands,

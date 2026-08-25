@@ -1,7 +1,7 @@
 ---
 name: codebase-researcher
 description: Answers one specific question about how the existing codebase works, returning findings with file:line citations. Dispatched by plan-architecture and plan-program to ground planning artifacts in what actually exists rather than what seems plausible. Use in parallel — one subagent per question.
-tools: Read, Grep, Glob, Bash
+tools: Read, Grep, Glob
 model: sonnet
 ---
 
