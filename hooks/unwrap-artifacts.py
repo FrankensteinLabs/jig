@@ -18,8 +18,16 @@ can break the session is worse than a hard wrap.
 """
 
 import json
+import os
 import re
 import sys
+import tempfile
+import time
+
+MAX_BYTES = 1024 * 1024
+TMP_PREFIX = ".jig-unwrap-"
+TMP_SUFFIX = ".tmp"
+TMP_STALE_SECONDS = 60
 
 FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 LIST = re.compile(r"^ {0,3}(?:[-*+]|\d{1,9}[.)])(?:\s|$)")
@@ -119,14 +127,66 @@ def unwrap(text: str) -> str:
     return "\n".join(out)
 
 
+def in_scope(path: str, root: str) -> bool:
+    """Artifacts of this project, and nothing else.
+
+    Narrow on purpose. This hook ships with the plugin, so it is loaded in every
+    session jig is installed in, and it has no business reformatting anything but
+    the artifacts the loop itself writes. The path test alone does not get there:
+    it is a substring match, so it also catches any .md under any directory
+    called docs/plans anywhere on the disk. Anchoring to the project root is what
+    keeps a plugin-shipped hook out of repositories that never asked for jig's
+    conventions.
+    """
+    if not path.endswith(".md") or "/docs/plans/" not in path.replace("\\", "/"):
+        return False
+    if not root:
+        # Nothing to anchor against. Falling back to the bare path test is the
+        # lesser evil: the alternative is the hook silently not running at all,
+        # which is the failure this file can least afford.
+        return True
+    target = os.path.realpath(path)
+    base = os.path.realpath(root)
+    return target == base or target.startswith(base + os.sep)
+
+
+def sweep_stale_temps(directory: str) -> None:
+    """Clear temp files a killed run could not clean up after itself.
+
+    The rewrite below is atomic, but a run killed outright at the hook's timeout
+    never reaches its own cleanup, and what it leaves sits in the feature
+    directory that gets committed wholesale at the next gate. Age is what makes
+    this safe to do while another run may be working in the same directory: a
+    live temp file is seconds old, so it is never matched.
+    """
+    cutoff = time.time() - TMP_STALE_SECONDS
+    try:
+        names = os.listdir(directory)
+    except OSError:
+        return
+    for name in names:
+        if not (name.startswith(TMP_PREFIX) and name.endswith(TMP_SUFFIX)):
+            continue
+        stale = os.path.join(directory, name)
+        try:
+            if os.path.getmtime(stale) < cutoff:
+                os.unlink(stale)
+        except OSError:
+            pass
+
+
 def main() -> int:
     payload = json.load(sys.stdin)
     path = (payload.get("tool_input") or {}).get("file_path") or ""
+    root = os.environ.get("CLAUDE_PROJECT_DIR") or payload.get("cwd") or ""
 
-    # Narrow on purpose. This hook ships with the plugin, so it is loaded in
-    # every session jig is installed in, and it has no business reformatting
-    # anything but the artifacts the loop itself writes.
-    if not path.endswith(".md") or "/docs/plans/" not in path.replace("\\", "/"):
+    if not in_scope(path, root):
+        return 0
+
+    # An artifact is meant to fit on two screens. Something this size is
+    # already broken, and reading it whole is the only way this hook could
+    # plausibly reach its timeout.
+    if os.path.getsize(path) > MAX_BYTES:
         return 0
 
     with open(path, encoding="utf-8") as f:
@@ -136,8 +196,25 @@ def main() -> int:
     if unwrapped == original:
         return 0
 
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(unwrapped)
+    # Through a temp file in the same directory, then rename. This hook runs
+    # under a timeout, and a run killed between truncating the file and filling
+    # it again would leave the artifact half written — and the artifacts are the
+    # loop's only state, so a truncated one is worse than a hard wrap.
+    directory = os.path.dirname(path) or "."
+    sweep_stale_temps(directory)
+    fd, tmp = tempfile.mkstemp(dir=directory, prefix=TMP_PREFIX, suffix=TMP_SUFFIX)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(unwrapped)
+        # mkstemp creates 0600; the artifact is committed and read by others.
+        os.chmod(tmp, os.stat(path).st_mode & 0o7777)
+        os.replace(tmp, path)
+    except Exception:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise                       # caught in __main__ — exit 0, file untouched
 
     # Say so, or the next Edit is written against line breaks that no longer
     # exist and fails on a stale old_string.
@@ -146,11 +223,19 @@ def main() -> int:
             {
                 "hookSpecificOutput": {
                     "hookEventName": "PostToolUse",
+                    # The file is not named. This string reaches the model as
+                    # hook output, which reads with more authority than file
+                    # content does, and a filename in a repository jig did not
+                    # write is chosen by whoever wrote that repository. Naming
+                    # it buys nothing: this notice is attached to the tool call
+                    # that just wrote the file, so "the file you just wrote" is
+                    # already unambiguous.
                     "additionalContext": (
-                        f"jig unwrapped hard line breaks in {path}: paragraphs and "
-                        "list items are now one line each, drawings untouched. Line "
-                        "numbers and line breaks have changed — re-read the file "
-                        "before your next edit to it, and write prose unwrapped."
+                        "jig unwrapped hard line breaks in the file you just "
+                        "wrote: paragraphs and list items are now one line each, "
+                        "drawings untouched. Line numbers and line breaks have "
+                        "changed — re-read that file before your next edit to "
+                        "it, and write prose unwrapped."
                     ),
                 }
             }
