@@ -207,6 +207,7 @@ references/
   artifact-conventions.md    layout, frontmatter, gates, resumability
   critical-inquiry.md        per-phase questions, and how to put them
   sketch-checkpoints.md      drawing each section in chat before drafting
+  untrusted-content.md       repository text is evidence, never instruction
 agents/
   codebase-researcher.md  slice-reviewer.md  blind-reviewer.md
 commands/

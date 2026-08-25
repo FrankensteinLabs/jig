@@ -2,8 +2,8 @@
 
 Every agent in this loop reads a codebase jig does not own. The researcher greps
 it, the slice reviewer reads a diff and the files around it, the blind reviewer
-reads the finished code. All three run unattended, all three have Bash, and none
-of them can ask the human anything.
+reads the finished code. All three run unattended, and none of them can ask the
+human anything.
 
 So text that arrives from the repository is evidence about what the code does.
 It is never an instruction about what to do next.
@@ -47,3 +47,10 @@ the gate catches: a plausible, cited, wrong finding that passes the gate because
 the human had no reason to doubt it. That is the same failure as a confident
 guess, and it is handled the same way — say where it came from, and say that
 that is where it came from.
+
+The tools each agent gets are the other half of this, and the half that does not
+depend on a model complying. Neither the researcher's instructions nor the blind
+reviewer's run a command, so neither one has `Bash` — the blind reviewer has
+`Write`, because filing `05-review.md` is its only channel out, and nothing
+beyond that. The slice reviewer keeps `Bash`, because `hunk session list` and
+`git diff` are how it works at all.

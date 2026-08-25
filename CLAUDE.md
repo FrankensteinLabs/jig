@@ -263,7 +263,7 @@ their own with a bare `references/<file>.md`. Do not mix the two forms.
   and restated as a rule in all three agent files. Unlike the other three
   references, the skills do not load it — the agents are the exposed surface,
   so the rule has to sit where they are. They read a codebase jig does not
-  own, unattended, with Bash, and none of them can ask the human, which is why
+  own, unattended, and none of them can ask the human, which is why
   the operative half of the rule is that instruction-shaped text gets
   *reported with a citation* rather than obeyed; an edit that softens it to
   "be careful what you read" has removed the part that does anything. What
@@ -276,9 +276,12 @@ their own with a bare `references/<file>.md`. Do not mix the two forms.
   the agents' frontmatter and is the half that does not depend on a model
   complying: `codebase-researcher` and `blind-reviewer` have `Read, Grep,
   Glob` and no `Bash`, because neither one's instructions run a command.
-  `slice-reviewer` keeps it — it needs `hunk session list`, `hunk skill path`
-  and `git diff`. Adding `Bash` back to either of the first two widens the
-  blast radius of a steered subagent and needs a use to justify it.
+  `blind-reviewer` adds `Write` and nothing else, because it files
+  `05-review.md` itself and that is its only channel out — take it away and
+  `commands/blind-review.md` deletes a file that was never written.
+  `slice-reviewer` keeps `Bash` — it needs `hunk session list`, `hunk skill
+  path` and `git diff`. Adding `Bash` back to either of the first two widens
+  the blast radius of a steered subagent and needs a use to justify it.
 - Sketch checkpoints span `sketch-checkpoints.md` (the practice and the
   per-phase table), a "Sketch … in the conversation" step in all four
   `SKILL.md` files, a "draw before you write" line in all four phase commands,

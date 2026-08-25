@@ -22,8 +22,12 @@ import os
 import re
 import sys
 import tempfile
+import time
 
 MAX_BYTES = 1024 * 1024
+TMP_PREFIX = ".jig-unwrap-"
+TMP_SUFFIX = ".tmp"
+TMP_STALE_SECONDS = 60
 
 FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 LIST = re.compile(r"^ {0,3}(?:[-*+]|\d{1,9}[.)])(?:\s|$)")
@@ -146,6 +150,31 @@ def in_scope(path: str, root: str) -> bool:
     return target == base or target.startswith(base + os.sep)
 
 
+def sweep_stale_temps(directory: str) -> None:
+    """Clear temp files a killed run could not clean up after itself.
+
+    The rewrite below is atomic, but a run killed outright at the hook's timeout
+    never reaches its own cleanup, and what it leaves sits in the feature
+    directory that gets committed wholesale at the next gate. Age is what makes
+    this safe to do while another run may be working in the same directory: a
+    live temp file is seconds old, so it is never matched.
+    """
+    cutoff = time.time() - TMP_STALE_SECONDS
+    try:
+        names = os.listdir(directory)
+    except OSError:
+        return
+    for name in names:
+        if not (name.startswith(TMP_PREFIX) and name.endswith(TMP_SUFFIX)):
+            continue
+        stale = os.path.join(directory, name)
+        try:
+            if os.path.getmtime(stale) < cutoff:
+                os.unlink(stale)
+        except OSError:
+            pass
+
+
 def main() -> int:
     payload = json.load(sys.stdin)
     path = (payload.get("tool_input") or {}).get("file_path") or ""
@@ -172,7 +201,8 @@ def main() -> int:
     # it again would leave the artifact half written — and the artifacts are the
     # loop's only state, so a truncated one is worse than a hard wrap.
     directory = os.path.dirname(path) or "."
-    fd, tmp = tempfile.mkstemp(dir=directory, prefix=".jig-unwrap-", suffix=".tmp")
+    sweep_stale_temps(directory)
+    fd, tmp = tempfile.mkstemp(dir=directory, prefix=TMP_PREFIX, suffix=TMP_SUFFIX)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             f.write(unwrapped)

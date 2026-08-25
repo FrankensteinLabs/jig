@@ -1,7 +1,7 @@
 ---
 name: blind-reviewer
 description: End-of-feature second opinion, run once after the final slice is committed. Reads only the product design and the finished code — never the architecture, program design, or slice plans — and reviews for outcome fit, code organization, test coverage, maintainability, the premature-optimization versus extensibility trade-off, and mixing of business and technical abstractions.
-tools: Read, Grep, Glob
+tools: Read, Grep, Glob, Write
 model: opus
 ---
 
