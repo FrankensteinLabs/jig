@@ -222,7 +222,13 @@ their own with a bare `references/<file>.md`. Do not mix the two forms.
   it is a regression. And the `additionalContext` it prints on a rewrite is what
   stops the model's next `Edit` being written against line breaks the hook just
   removed, so a "quieter" version that drops the notice trades a cosmetic win
-  for failed edits. It fails open by design: every error path exits 0. Run
+  for failed edits. It fails open by design: every error path exits 0, and the
+  rewrite goes through a temp file and `os.replace` so a run killed at the
+  timeout cannot leave a half-written artifact — the artifacts are the loop's
+  only state, and a truncated one is worse than a hard wrap. The invocation in
+  `hooks/hooks.json` is quoted, because an unquoted plugin path with a space in
+  it makes the hook fail open silently, which is the one failure this file
+  cannot afford: it exists precisely for the rule a model forgets. Run
   `./hooks/test-unwrap.sh` after touching it — this is the one file here that
   reading does not verify.
 - Upstream amendment is owned by `artifact-conventions.md` § Amending an
@@ -238,6 +244,20 @@ their own with a bare `references/<file>.md`. Do not mix the two forms.
   edit that turns this into "later phases may not change earlier artifacts"
   breaks the loop's only path out of a wrong plan; one that lets a phase amend
   without asking breaks the gate.
+- Untrusted repository content is owned by `references/untrusted-content.md`
+  and restated as a rule in all three agent files. Unlike the other three
+  references, the skills do not load it — the agents are the exposed surface, so
+  the rule has to sit where they are. They read a codebase jig does not own,
+  unattended, with Bash, and none of them can ask the human, which is why the
+  operative half of the rule is that instruction-shaped text gets *reported with
+  a citation* rather than obeyed; an edit that softens it to "be careful what you
+  read" has removed the part that does anything. What travels with it is the
+  reason it is prose and not a filter: the job is reading a repository closely,
+  so any rule strong enough to strip instruction-shaped text strips the
+  documentation the research exists to find. And the gate is named as the
+  backstop on purpose — the realistic failure here is not a rogue command, which
+  the gate catches, but a plausible cited wrong finding that passes it.
+
 - Sketch checkpoints span `sketch-checkpoints.md` (the practice and the
   per-phase table), a "Sketch … in the conversation" step in all four
   `SKILL.md` files, a "draw before you write" line in all four phase commands,

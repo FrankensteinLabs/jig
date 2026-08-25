@@ -18,8 +18,10 @@ can break the session is worse than a hard wrap.
 """
 
 import json
+import os
 import re
 import sys
+import tempfile
 
 FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 LIST = re.compile(r"^ {0,3}(?:[-*+]|\d{1,9}[.)])(?:\s|$)")
@@ -136,8 +138,24 @@ def main() -> int:
     if unwrapped == original:
         return 0
 
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(unwrapped)
+    # Through a temp file in the same directory, then rename. This hook runs
+    # under a timeout, and a run killed between truncating the file and filling
+    # it again would leave the artifact half written — and the artifacts are the
+    # loop's only state, so a truncated one is worse than a hard wrap.
+    directory = os.path.dirname(path) or "."
+    fd, tmp = tempfile.mkstemp(dir=directory, prefix=".jig-unwrap-", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(unwrapped)
+        # mkstemp creates 0600; the artifact is committed and read by others.
+        os.chmod(tmp, os.stat(path).st_mode & 0o7777)
+        os.replace(tmp, path)
+    except Exception:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise                       # caught in __main__ — exit 0, file untouched
 
     # Say so, or the next Edit is written against line breaks that no longer
     # exist and fails on a stale old_string.
